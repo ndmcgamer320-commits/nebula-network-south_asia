@@ -131,9 +131,11 @@ jobs:
           echo "Open this link and approve the new agent. This workflow will wait until approval:"
           echo "$CLAIM_URL"
 
-          PLAYIT_SECRET=$(/tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0)
-          if [ -z "$PLAYIT_SECRET" ]; then
-            echo "::error::Playit did not return an agent secret after approval."
+          CLAIM_OUTPUT=$(/tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0 2>&1)
+          PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | grep -Eo '[0-9a-fA-F]{64,128}' | tail -n 1 || true)
+          unset CLAIM_OUTPUT
+          if ! [[ "$PLAYIT_SECRET" =~ ^[0-9a-fA-F]{64,128}$ ]]; then
+            echo "::error::Playit claim completed without a valid agent key. Check the claim approval and retry."
             exit 1
           fi
           echo "::add-mask::$PLAYIT_SECRET"

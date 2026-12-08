@@ -109,9 +109,23 @@ jobs:
             exit 1
           fi
 
+          clean_playit_key() {
+            printf '%s\\n' "$1" |
+              sed -E 's/\\x1B\\[[0-9;?]*[ -/]*[@-~]//g' |
+              tr '\\r' '\\n' |
+              awk 'NF { line=$0 } END { sub(/^[[:space:]]+/, "", line); sub(/[[:space:]]+$/, "", line); n=split(line, parts, /[[:space:]]+/); print parts[n] }'
+          }
+
           if [ -n "${PLAYIT_SECRET:-}" ]; then
-            echo "Existing PLAYIT_SECRET found; skipping the claim flow."
-            echo "PLAYIT_SECRET=$PLAYIT_SECRET" >> "$GITHUB_ENV"
+            echo "Existing PLAYIT_SECRET found; cleaning saved claim output."
+            CLEAN_PLAYIT_SECRET=$(clean_playit_key "$PLAYIT_SECRET")
+            if ! [[ "$CLEAN_PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
+              echo "::error::Saved PLAYIT_SECRET does not contain a recognizable single-line agent key. It needs to be replaced."
+              exit 1
+            fi
+            echo "::add-mask::$CLEAN_PLAYIT_SECRET"
+            printf 'PLAYIT_SECRET=%s\\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
+            unset CLEAN_PLAYIT_SECRET
             exit 0
           fi
 

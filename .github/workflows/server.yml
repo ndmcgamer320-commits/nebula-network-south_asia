@@ -110,9 +110,9 @@ jobs:
           fi
 
           clean_playit_key() {
-            printf '%s\\n' "$1" |
-              sed -E 's/\\x1B\\[[0-9;?]*[ -/]*[@-~]//g' |
-              tr '\\r' '\\n' |
+            printf '%s\n' "$1" |
+              sed -E 's/\x1B\\[[0-9;?]*[ -/]*[@-~]//g' |
+              tr '\r' '\n' |
               awk 'NF { line=$0 } END { sub(/^[[:space:]]+/, "", line); sub(/[[:space:]]+$/, "", line); n=split(line, parts, /[[:space:]]+/); print parts[n] }'
           }
 
@@ -124,7 +124,7 @@ jobs:
               unset PLAYIT_SECRET
             else
               echo "::add-mask::$CLEAN_PLAYIT_SECRET"
-              printf 'PLAYIT_SECRET=%s\\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
+              printf 'PLAYIT_SECRET=%s\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
               unset CLEAN_PLAYIT_SECRET
               exit 0
             fi
@@ -132,7 +132,7 @@ jobs:
           fi
 
           if [ -z "${GH_SECRETS_TOKEN:-}" ]; then
-            echo "::error::PLAYIT_SECRET is missing. Add GH_SECRETS_TOKEN (fine-grained token with Actions: Read and write for this repository) to save the newly claimed key automatically."
+            echo "::error::PLAYIT_SECRET is missing. Add GH_SECRETS_TOKEN (fine-grained token with repository Secrets: Read and write for this repository) to save the newly claimed key automatically."
             exit 1
           fi
 
@@ -552,27 +552,42 @@ jobs:
             echo "Simple Voice Chat will generate its default configuration on first startup."
           fi
 
-      - name: Start Playit tunnel
+      - name: Start Playit tunnel and wait until connected
         env:
           SECRET_KEY: ${{ env.PLAYIT_SECRET }}
         run: |
+          set -euo pipefail
+          docker rm -f playit >/dev/null 2>&1 || true
           docker run -d --name playit --network host \
             -e SECRET_KEY="$SECRET_KEY" \
             ghcr.io/playit-cloud/playit-agent:1.0
 
-          echo "Waiting for the Playit agent to initialize..."
-          sleep 20
+          echo "Waiting for Playit to connect and load the existing tunnel..."
+          CONNECTED=0
+          for attempt in $(seq 1 24); do
+            if [ "$(docker inspect -f '{{.State.Running}}' playit 2>/dev/null || true)" != "true" ]; then
+              echo "::error::The Playit agent container stopped before connecting."
+              docker logs --tail 100 playit || true
+              exit 1
+            fi
+
+            if docker logs playit 2>&1 | grep -Eiq 'playit connected; tunnels loaded.*tunnel_count=[1-9].*account_status="verified"'; then
+              CONNECTED=1
+              break
+            fi
+            sleep 5
+          done
 
           echo "=== Playit container status ==="
           docker ps -a --filter name=playit
-
           echo "=== Playit agent logs ==="
           docker logs --tail 100 playit
 
-          if [ "$(docker inspect -f '{{.State.Running}}' playit 2>/dev/null)" != "true" ]; then
-            echo "::error::The Playit agent container stopped. See the logs above."
+          if [ "$CONNECTED" -ne 1 ]; then
+            echo "::error::Playit did not confirm a verified connection with at least one active tunnel within 120 seconds. Minecraft will not start until the tunnel is ready."
             exit 1
           fi
+          echo "Playit is connected and has loaded at least one active tunnel. Minecraft can now start."
 
       - name: Preserve existing Mob Hunt world
         run: |

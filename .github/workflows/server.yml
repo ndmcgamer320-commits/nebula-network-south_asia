@@ -530,20 +530,20 @@ jobs:
         run: |
           set -euo pipefail
           docker rm -f playit >/dev/null 2>&1 || true
-          docker run -d --name playit --network host \
+          docker run -d --name playit --restart unless-stopped --network host \
             -e SECRET_KEY="$SECRET_KEY" \
-            ghcr.io/playit-cloud/playit-agent:1.0
+            ghcr.io/playit-cloud/playit-agent:latest
 
           echo "Waiting for Playit to connect and load the existing tunnel..."
           CONNECTED=0
-          for attempt in $(seq 1 24); do
+          for attempt in $(seq 1 60); do
             if [ "$(docker inspect -f '{{.State.Running}}' playit 2>/dev/null || true)" != "true" ]; then
               echo "::error::The Playit agent container stopped before connecting."
               docker logs --tail 100 playit || true
               exit 1
             fi
 
-            if docker logs playit 2>&1 | grep -Eiq 'playit tunnel state updated.*tunnel_count=[1-9][0-9]*.*account_status="verified"'; then
+            if docker logs playit 2>&1 | grep -Eiq 'playit (connected; tunnels loaded|tunnel state updated).*tunnel_count=[1-9][0-9]*.*account_status="verified"'; then
               CONNECTED=1
               break
             fi
@@ -556,7 +556,7 @@ jobs:
           docker logs --tail 100 playit
 
           if [ "$CONNECTED" -ne 1 ]; then
-            echo "::error::Playit did not confirm a verified connection with at least one active tunnel within 120 seconds. Minecraft will not start until the tunnel is ready."
+            echo "::error::Playit did not confirm a verified connection with at least one active tunnel within 300 seconds. Minecraft will not start until the tunnel is ready."
             exit 1
           fi
           echo "Playit is connected and has loaded at least one active tunnel. Minecraft can now start."

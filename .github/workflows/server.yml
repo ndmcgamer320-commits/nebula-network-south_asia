@@ -146,10 +146,10 @@ jobs:
           echo "$CLAIM_URL"
 
           CLAIM_OUTPUT=$(/tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0 2>&1)
-          PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | grep -Eo '[0-9a-fA-F]{64,128}' | tail -n 1 || true)
+          PLAYIT_SECRET=$(clean_playit_key "$CLAIM_OUTPUT")
           unset CLAIM_OUTPUT
-          if ! [[ "$PLAYIT_SECRET" =~ ^[0-9a-fA-F]{64,128}$ ]]; then
-            echo "::error::Playit claim completed without a valid agent key. Check the claim approval and retry."
+          if ! [[ "$PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
+            echo "::error::Playit claim output did not contain a valid single-line agent key."
             exit 1
           fi
           echo "::add-mask::$PLAYIT_SECRET"

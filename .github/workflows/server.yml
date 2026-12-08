@@ -120,13 +120,15 @@ jobs:
             echo "Existing PLAYIT_SECRET found; cleaning saved claim output."
             CLEAN_PLAYIT_SECRET=$(clean_playit_key "$PLAYIT_SECRET")
             if ! [[ "$CLEAN_PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
-              echo "::error::Saved PLAYIT_SECRET does not contain a recognizable single-line agent key. It needs to be replaced."
-              exit 1
+              echo "::warning::Saved PLAYIT_SECRET is malformed. Ignoring it and starting a fresh Playit claim."
+              unset PLAYIT_SECRET
+            else
+              echo "::add-mask::$CLEAN_PLAYIT_SECRET"
+              printf 'PLAYIT_SECRET=%s\\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
+              unset CLEAN_PLAYIT_SECRET
+              exit 0
             fi
-            echo "::add-mask::$CLEAN_PLAYIT_SECRET"
-            printf 'PLAYIT_SECRET=%s\\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
             unset CLEAN_PLAYIT_SECRET
-            exit 0
           fi
 
           if [ -z "${GH_SECRETS_TOKEN:-}" ]; then

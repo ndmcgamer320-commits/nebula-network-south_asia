@@ -537,7 +537,7 @@ jobs:
               exit 1
             fi
 
-            if docker logs playit 2>&1 | grep -Eiq 'playit connected; tunnels loaded.*tunnel_count=[1-9].*account_status="verified"'; then
+            if docker logs playit 2>&1 | grep -Eiq 'playit tunnel state updated.*tunnel_count=[1-9][0-9]*.*account_status="verified"'; then
               CONNECTED=1
               break
             fi

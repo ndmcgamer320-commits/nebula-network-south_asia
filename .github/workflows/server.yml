@@ -147,7 +147,7 @@ jobs:
             exit 1
           fi
 
-          PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | tr '\r' '\n' | awk 'NF { line=$0 } END { gsub(/^[[:space:]]+|[[:space:]]+$/, "", line); print line }')
+          PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | sed -E 's/\x1B\[[0-9;?]*[ -/]*[@-~]//g' | tr '\r' '\n' | grep -Eo '[A-Za-z0-9._~+/=-]{32,}' | tail -n 1 || true)
           unset CLAIM_OUTPUT
           if ! [[ "$PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{32,}$ ]]; then
             echo "::error::Playit did not return a valid single-line agent key."

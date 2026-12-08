@@ -97,7 +97,7 @@ jobs:
       - name: Record restored-world baseline
         run: bash scripts/server-state.sh baseline
 
-      - name: Verify EULA and claim a replacement Playit agent when needed
+      - name: Verify EULA and prepare the saved Playit agent key
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
           GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
@@ -108,57 +108,63 @@ jobs:
             exit 1
           fi
 
-          # The saved key was rejected by Playit as InvalidAgentKey.
-          # Claim an assignable agent, then attach the existing tunnel to it in Playit.
-          if [ -z "${GH_SECRETS_TOKEN:-}" ]; then
-            echo "::error::GH_SECRETS_TOKEN is missing. Add a GitHub token with repository Actions secrets read/write permission."
-            exit 1
+          # Reuse the repository key on every run. Only claim a replacement when no key is saved.
+          if [ -n "${PLAYIT_SECRET:-}" ]; then
+            echo "::add-mask::$PLAYIT_SECRET"
+            printf 'PLAYIT_SECRET=%s\n' "$PLAYIT_SECRET" >> "$GITHUB_ENV"
+            echo "A saved Playit agent key was found; reusing it. No claim link is needed."
+          else
+            echo "No PLAYIT_SECRET is saved. A new Playit agent must be claimed."
+            if [ -z "${GH_SECRETS_TOKEN:-}" ]; then
+              echo "::error::GH_SECRETS_TOKEN is missing. Add a GitHub token with repository Actions secrets read/write permission."
+              exit 1
+            fi
+
+            sudo apt-get update
+            sudo apt-get install -y curl
+            curl -fL --retry 3 \
+              "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.0/playit-cli-linux-amd64" \
+              -o /tmp/playit-cli
+            chmod +x /tmp/playit-cli
+
+            CLAIM_CODE=$(/tmp/playit-cli claim generate)
+            CLAIM_URL=$(/tmp/playit-cli claim url "$CLAIM_CODE")
+            echo "::notice title=Playit claim required::$CLAIM_URL"
+            {
+              echo "## Playit agent approval required"
+              echo
+              echo "Open this link and approve the new agent:"
+              echo
+              echo "$CLAIM_URL"
+              echo
+              echo "Keep this workflow running while you approve it."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Playit claim link: $CLAIM_URL"
+            echo "Waiting up to 15 minutes for approval..."
+
+            set +e
+            CLAIM_OUTPUT=$(timeout 900s /tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0 2>&1)
+            CLAIM_STATUS=$?
+            set -e
+            if [ "$CLAIM_STATUS" -ne 0 ]; then
+              echo "$CLAIM_OUTPUT" | tail -n 30
+              echo "::error::Playit approval did not complete. Re-run the workflow and open the claim link promptly."
+              exit 1
+            fi
+
+            PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | sed -E 's/\x1B\[[0-9;?]*[ -/]*[@-~]//g' | tr '\r' '\n' | grep -Eo '[A-Za-z0-9._~+/=-]{32,}' | tail -n 1 || true)
+            unset CLAIM_OUTPUT
+            if ! [[ "$PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{32,}$ ]]; then
+              echo "::error::Playit did not return a valid single-line agent key."
+              exit 1
+            fi
+
+            echo "::add-mask::$PLAYIT_SECRET"
+            GH_TOKEN="$GH_SECRETS_TOKEN" gh secret set PLAYIT_SECRET --repo "$GITHUB_REPOSITORY" --body "$PLAYIT_SECRET"
+            printf 'PLAYIT_SECRET=%s\n' "$PLAYIT_SECRET" >> "$GITHUB_ENV"
+            unset PLAYIT_SECRET GH_SECRETS_TOKEN
+            echo "New Playit agent key saved to repository Actions secrets."
           fi
-
-          sudo apt-get update
-          sudo apt-get install -y curl
-          curl -fL --retry 3 \
-            "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.0/playit-cli-linux-amd64" \
-            -o /tmp/playit-cli
-          chmod +x /tmp/playit-cli
-
-          CLAIM_CODE=$(/tmp/playit-cli claim generate)
-          CLAIM_URL=$(/tmp/playit-cli claim url "$CLAIM_CODE")
-          echo "::notice title=Playit claim required::$CLAIM_URL"
-          {
-            echo "## Playit agent approval required"
-            echo
-            echo "Open this link and approve the new agent:"
-            echo
-            echo "$CLAIM_URL"
-            echo
-            echo "Keep this workflow running while you approve it."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "Playit claim link: $CLAIM_URL"
-          echo "Waiting up to 15 minutes for approval..."
-
-          set +e
-          CLAIM_OUTPUT=$(timeout 900s /tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0 2>&1)
-          CLAIM_STATUS=$?
-          set -e
-          if [ "$CLAIM_STATUS" -ne 0 ]; then
-            echo "$CLAIM_OUTPUT" | tail -n 30
-            echo "::error::Playit approval did not complete. Re-run the workflow and open the claim link promptly."
-            exit 1
-          fi
-
-          PLAYIT_SECRET=$(printf '%s\n' "$CLAIM_OUTPUT" | sed -E 's/\x1B\[[0-9;?]*[ -/]*[@-~]//g' | tr '\r' '\n' | grep -Eo '[A-Za-z0-9._~+/=-]{32,}' | tail -n 1 || true)
-          unset CLAIM_OUTPUT
-          if ! [[ "$PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{32,}$ ]]; then
-            echo "::error::Playit did not return a valid single-line agent key."
-            exit 1
-          fi
-
-          echo "::add-mask::$PLAYIT_SECRET"
-          GH_TOKEN="$GH_SECRETS_TOKEN" gh secret set PLAYIT_SECRET --repo "$GITHUB_REPOSITORY" --body "$PLAYIT_SECRET"
-          printf 'PLAYIT_SECRET=%s\n' "$PLAYIT_SECRET" >> "$GITHUB_ENV"
-          unset PLAYIT_SECRET GH_SECRETS_TOKEN
-          echo "New Playit agent key saved to repository Actions secrets."
 
       - name: Set up Java 21
         uses: actions/setup-java@v4

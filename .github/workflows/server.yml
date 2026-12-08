@@ -97,11 +97,9 @@ jobs:
       - name: Record restored-world baseline
         run: bash scripts/server-state.sh baseline
 
-      - name: Verify EULA and claim Playit agent when needed
+      - name: Verify EULA and validate the existing Playit agent key
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
-          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
-          GH_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ ! -f eula.txt ] || ! grep -qx 'eula=true' eula.txt; then
@@ -111,88 +109,25 @@ jobs:
 
           clean_playit_key() {
             printf '%s\n' "$1" |
-              sed -E 's/\x1B\\[[0-9;?]*[ -/]*[@-~]//g' |
+              sed -E 's/\x1B\[[0-9;?]*[ -/]*[@-~]//g' |
               tr '\r' '\n' |
               awk 'NF { line=$0 } END { sub(/^[[:space:]]+/, "", line); sub(/[[:space:]]+$/, "", line); n=split(line, parts, /[[:space:]]+/); print parts[n] }'
           }
 
-          if [ -n "${PLAYIT_SECRET:-}" ]; then
-            echo "Existing PLAYIT_SECRET found; cleaning saved claim output."
-            CLEAN_PLAYIT_SECRET=$(clean_playit_key "$PLAYIT_SECRET")
-            if ! [[ "$CLEAN_PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
-              echo "::warning::Saved PLAYIT_SECRET is malformed. Ignoring it and starting a fresh Playit claim."
-              unset PLAYIT_SECRET
-            else
-              echo "::add-mask::$CLEAN_PLAYIT_SECRET"
-              printf 'PLAYIT_SECRET=%s\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
-              unset CLEAN_PLAYIT_SECRET
-              exit 0
-            fi
-            unset CLEAN_PLAYIT_SECRET
-          fi
-
-          if [ -z "${GH_SECRETS_TOKEN:-}" ]; then
-            echo "::error::PLAYIT_SECRET is missing. Add GH_SECRETS_TOKEN (fine-grained token with repository Secrets: Read and write for this repository) to save the newly claimed key automatically."
+          if [ -z "${PLAYIT_SECRET:-}" ]; then
+            echo "::error::PLAYIT_SECRET is missing. To protect your existing Playit address, this workflow will not create a replacement agent automatically."
             exit 1
           fi
 
-          echo "PLAYIT_SECRET is missing. Preparing a new Playit agent claim..."
-          curl -fsSL https://github.com/playit-cloud/playit-agent/releases/download/v2.1.0/playit-cli-linux-amd64 -o /tmp/playit-cli
-          echo "364c365900fbc207b85846e9d7534d0a747a0f70b22c5d967f3b001f2c14363e  /tmp/playit-cli" | sha256sum -c -
-          chmod +x /tmp/playit-cli
-
-          CLAIM_CODE=$(/tmp/playit-cli claim generate)
-          CLAIM_URL=$(/tmp/playit-cli claim url "$CLAIM_CODE")
-          echo "::notice title=Playit agent claim required::$CLAIM_URL"
-          echo "Open this link and approve the new agent. This workflow will wait until approval:"
-          echo "$CLAIM_URL"
-
-          CLAIM_OUTPUT=$(/tmp/playit-cli claim exchange "$CLAIM_CODE" --wait 0 2>&1)
-          PLAYIT_SECRET=$(clean_playit_key "$CLAIM_OUTPUT")
-          unset CLAIM_OUTPUT
-          if ! [[ "$PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
-            echo "::error::Playit claim output did not contain a valid single-line agent key."
+          CLEAN_PLAYIT_SECRET=$(clean_playit_key "$PLAYIT_SECRET")
+          if ! [[ "$CLEAN_PLAYIT_SECRET" =~ ^[A-Za-z0-9._~+/=-]{24,}$ ]]; then
+            echo "::error::The saved PLAYIT_SECRET could not be recovered as a valid key. No new agent was created, so your existing tunnel address was left untouched."
             exit 1
           fi
-          echo "::add-mask::$PLAYIT_SECRET"
 
-          sudo apt-get update
-          sudo apt-get install -y python3-nacl
-          export PLAYIT_SECRET
-          python3 - <<'PY'
-          import base64, json, os, urllib.request
-          from nacl.public import PublicKey, SealedBox
-
-          repo = os.environ["GH_REPOSITORY"]
-          token = os.environ["GH_SECRETS_TOKEN"]
-          secret = os.environ["PLAYIT_SECRET"]
-          base = f"https://api.github.com/repos/{repo}/actions/secrets"
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "User-Agent": "NebulaNetwork-Playit-Setup",
-          }
-
-          def request(url, method="GET", body=None):
-              data = None if body is None else json.dumps(body).encode()
-              req = urllib.request.Request(url, data=data, headers=headers, method=method)
-              with urllib.request.urlopen(req, timeout=30) as response:
-                  return json.loads(response.read()) if response.status != 204 else {}
-
-          public_key = request(base + "/public-key")
-          key = PublicKey(base64.b64decode(public_key["key"]))
-          encrypted = SealedBox(key).encrypt(secret.encode())
-          payload = {
-              "encrypted_value": base64.b64encode(encrypted).decode(),
-              "key_id": public_key["key_id"],
-          }
-          request(base + "/PLAYIT_SECRET", method="PUT", body=payload)
-          print("Saved the new Playit key as the repository Actions secret PLAYIT_SECRET.")
-          PY
-
-          echo "PLAYIT_SECRET=$PLAYIT_SECRET" >> "$GITHUB_ENV"
-          unset PLAYIT_SECRET GH_SECRETS_TOKEN
+          echo "::add-mask::$CLEAN_PLAYIT_SECRET"
+          printf 'PLAYIT_SECRET=%s\n' "$CLEAN_PLAYIT_SECRET" >> "$GITHUB_ENV"
+          unset CLEAN_PLAYIT_SECRET PLAYIT_SECRET
 
       - name: Set up Java 21
         uses: actions/setup-java@v4

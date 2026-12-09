@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.zip.GZIPInputStream;
 import java.time.Instant;
 
 public final class NebulaLoader extends JavaPlugin {
@@ -70,7 +71,7 @@ public final class NebulaLoader extends JavaPlugin {
     }
 
     private void extractPayload(InputStream source, Path root) throws IOException {
-        try (TarArchiveInputStream tar = new TarArchiveInputStream(new BufferedInputStream(source))) {
+        try (TarArchiveInputStream tar = new TarArchiveInputStream(new GZIPInputStream(new BufferedInputStream(source)))) {
             TarArchiveEntry entry;
             long filesWritten = 0;
             long bytesWritten = 0;

@@ -547,7 +547,7 @@ jobs:
           path = Path("plugins/connect/config.yml")
           content = path.read_text(encoding="utf-8") if path.exists() else ""
           lines = content.splitlines()
-          key = re.compile(r"^allow-offline-mode-players\\s*:")
+          key = re.compile(r"^allow-offline-mode-players\s*:")
           matches = [i for i, line in enumerate(lines) if key.match(line)]
           if matches:
               # This is a top-level connector setting; preserve all unrelated settings.
@@ -556,7 +556,7 @@ jobs:
                   del lines[i]
           else:
               lines.insert(0, "allow-offline-mode-players: true")
-          path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          path.write_text("\n".join(lines) + "\n", encoding="utf-8")
           if not any(line.strip() == "allow-offline-mode-players: true" for line in lines):
               raise SystemExit("Minekube offline-player setting was not written.")
           print("Minekube Connect offline Java players enabled; all other config entries preserved.")

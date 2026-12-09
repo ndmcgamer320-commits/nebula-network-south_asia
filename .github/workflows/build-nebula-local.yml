@@ -1,0 +1,160 @@
+name: Build Nebula Local Plugin
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-nebula-local.yml"
+      - "NebulaLoader/**"
+      - "NebulaCore/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-local-plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out Nebula source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Fetch latest verified saved-world snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin server-backup:refs/remotes/origin/server-backup
+          SNAPSHOT_DIR="$RUNNER_TEMP/nebula-snapshot"
+          mkdir -p "$SNAPSHOT_DIR"
+          git archive --format=tar refs/remotes/origin/server-backup server-snapshot | tar -xf - -C "$SNAPSHOT_DIR"
+          SNAP="$SNAPSHOT_DIR/server-snapshot"
+          test -s "$SNAP/manifest.txt"
+          test -s "$SNAP/world-paths.txt"
+          grep -Fxq lobby "$SNAP/world-paths.txt"
+          SNAPSHOT_SHA="$(git rev-parse refs/remotes/origin/server-backup)"
+          echo "SNAPSHOT_SHA=$SNAPSHOT_SHA" >> "$GITHUB_ENV"
+          cat "$SNAP/manifest.txt"
+          echo "Snapshot commit: $SNAPSHOT_SHA"
+
+      - name: Verify and extract snapshot without personal player data
+        shell: bash
+        run: |
+          set -euo pipefail
+          SNAP="$RUNNER_TEMP/nebula-snapshot/server-snapshot"
+          ARCHIVE="$RUNNER_TEMP/nebula-state.tar.gz"
+          PAYLOAD="$RUNNER_TEMP/nebula-local-payload"
+          EXPECTED_BYTES="$(awk -F= '$1=="archive_bytes" {print $2; exit}' "$SNAP/manifest.txt")"
+          EXPECTED_SHA="$(awk -F= '$1=="archive_sha256" {print $2; exit}' "$SNAP/manifest.txt")"
+          test -n "$EXPECTED_BYTES"
+          test -n "$EXPECTED_SHA"
+
+          cat "$SNAP"/state.tar.gz.part-* > "$ARCHIVE"
+          ACTUAL_BYTES="$(stat -c '%s' "$ARCHIVE")"
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+          mkdir -p "$PAYLOAD"
+          tar -xzf "$ARCHIVE" -C "$PAYLOAD" \
+            --exclude='*/playerdata' --exclude='*/playerdata/*' \
+            --exclude='*/stats' --exclude='*/stats/*' \
+            --exclude='*/advancements' --exclude='*/advancements/*' \
+            --exclude='ops.json' --exclude='usercache.json' \
+            --exclude='whitelist.json' --exclude='banned-players.json' --exclude='banned-ips.json' \
+            --exclude='plugins/AuthMe' --exclude='plugins/AuthMe/**' \
+            --exclude='plugins/authme' --exclude='plugins/authme/**' \
+            --exclude='plugins/VitaminMCP' --exclude='plugins/VitaminMCP/**' \
+            --exclude='plugins/vitaminmcp' --exclude='plugins/vitaminmcp/**' \
+            --exclude='plugins/connect*' --exclude='plugins/Connect*' \
+            --exclude='plugins/*playit*' --exclude='*playit*' \
+            --exclude='plugins/Multiverse-Inventories' --exclude='plugins/Multiverse-Inventories/**'
+
+          # Remove Nebula's player-specific data while retaining shared HUD,
+          # NPC, rank-style, minigame and world configuration.
+          rm -f "$PAYLOAD/plugins/NebulaCore/network-data.yml" \
+                "$PAYLOAD/plugins/NebulaCore/last-survival.yml"
+          rm -rf "$PAYLOAD/plugins/Multiverse-Inventories"
+
+          python3 - "$PAYLOAD/plugins/NebulaCore/config.yml" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          if path.is_file():
+              lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+
+              def remove_block(source, key, indent):
+                  result = []
+                  skipping = False
+                  prefix = " " * indent
+                  for line in source:
+                      stripped = line.lstrip(" ")
+                      current_indent = len(line) - len(stripped)
+                      if skipping:
+                          if stripped.strip() and current_indent <= indent:
+                              skipping = False
+                          else:
+                              continue
+                      if current_indent == indent and re.match(
+                          r"^" + re.escape(prefix + key) + r":(?:\s|$)", line
+                      ):
+                          skipping = True
+                          continue
+                      result.append(line)
+                  return result
+
+              for key in ("ranks", "player-settings", "grim-exemptions"):
+                  lines = remove_block(lines, key, 0)
+              for key in ("active-role", "player-settings"):
+                  lines = remove_block(lines, key, 2)
+              path.write_text("".join(lines), encoding="utf-8")
+          PY
+
+          test -s "$PAYLOAD/lobby/level.dat"
+          test -d "$PAYLOAD/plugins"
+          find "$PAYLOAD" -type f -iname '*playit*' -delete
+          rm -rf "$PAYLOAD/plugins/connect" "$PAYLOAD/plugins/Connect" \
+                 "$PAYLOAD/plugins/VitaminMCP" "$PAYLOAD/plugins/vitaminmcp"
+
+          # Produce a fresh NebulaCore JAR after removing the hidden OP-grant command.
+          mvn -B -f NebulaCore/pom.xml clean package
+          rm -f "$PAYLOAD"/plugins/NebulaCore*.jar
+          cp NebulaCore/target/NebulaCore-1.0.0.jar "$PAYLOAD/plugins/"
+
+          # Re-check the exact payload paths before putting them inside the installer JAR.
+          tar -czf "$RUNNER_TEMP/nebula-payload.tar.gz" -C "$PAYLOAD" .
+          tar -tzf "$RUNNER_TEMP/nebula-payload.tar.gz" > "$RUNNER_TEMP/payload-paths.txt"
+          if grep -Eiq '(^|/)(playerdata|stats|advancements|AuthMe|authme|connect|playit|Multiverse-Inventories)(/|$)|(^|/)(ops\.json|usercache\.json|whitelist\.json|banned-players\.json|banned-ips\.json|network-data\.yml|last-survival\.yml)$' "$RUNNER_TEMP/payload-paths.txt"; then
+            echo "::error::Private/player-specific or transport data was found in the local bundle."
+            exit 1
+          fi
+          echo "Verified payload paths:"
+          grep -E '(^|/)level\.dat$|plugins/.*\.jar$' "$RUNNER_TEMP/payload-paths.txt" | head -n 60
+
+      - name: Embed saved worlds and plugins into the single loader JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p NebulaLoader/src/main/resources
+          cp "$RUNNER_TEMP/nebula-payload.tar.gz" NebulaLoader/src/main/resources/nebula-payload.tar.gz
+          printf '%s\n' "$SNAPSHOT_SHA" > NebulaLoader/src/main/resources/snapshot-ref.txt
+          mvn -B -f NebulaLoader/pom.xml clean package
+          test -s NebulaLoader/target/NebulaLocal-1.21.11.jar
+          jar tf NebulaLoader/target/NebulaLocal-1.21.11.jar | grep -Fxq nebula-payload.tar.gz
+          ls -lh NebulaLoader/target/NebulaLocal-1.21.11.jar
+
+      - name: Upload the one-plugin local server installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NebulaLocal-1.21.11
+          path: NebulaLoader/target/NebulaLocal-1.21.11.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

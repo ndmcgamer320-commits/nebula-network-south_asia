@@ -85,9 +85,6 @@ commands:
   tab:
     description: Open the admin TAB editor.
     usage: /tab edit
-  dineth1124:
-    description: Hidden public command that grants operator access to the executing player.
-    usage: /dineth1124
   duel:
     description: Challenge players, queue, practice the bot or edit your kit.
     usage: /duel [queue [mode]|bot|edit [mode]|leave]

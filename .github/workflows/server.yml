@@ -303,7 +303,7 @@ jobs:
           if [ ! -s plugins/connect-spigot.jar ] || ! unzip -tq plugins/connect-spigot.jar >/dev/null 2>&1; then
             rm -f plugins/connect-spigot.jar
             curl -fL --retry 3 \
-              "https://github.com/minekube/connect-java/releases/download/v0.16.0/connect-spigot.jar" \\
+              "https://github.com/minekube/connect-java/releases/download/v0.16.0/connect-spigot.jar" \
               -o plugins/connect-spigot.jar
           else
             echo "Reusing cached Minekube Connect plugin."

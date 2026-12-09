@@ -2,6 +2,6 @@ name: NebulaLoader
 version: 1.0.0
 main: net.nebula.loader.NebulaLoader
 api-version: '1.21.11'
-load: STARTUP
+load: POSTWORLD
 author: Nebula Network
 description: Installs the saved Nebula Network local server bundle on first startup.

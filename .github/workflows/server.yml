@@ -299,6 +299,17 @@ jobs:
           install_modrinth_plugin voidworldgenerator plugins/VoidWorldGenerator-1.3.11.jar
           install_modrinth_plugin grimac plugins/GrimAC.jar
           install_modrinth_plugin simple-voice-chat plugins/SimpleVoiceChat-Paper.jar
+          # Minekube Connect provides a second free public Java address; Playit remains enabled.
+          if [ ! -s plugins/connect-spigot.jar ] || ! unzip -tq plugins/connect-spigot.jar >/dev/null 2>&1; then
+            rm -f plugins/connect-spigot.jar
+            curl -fL --retry 3 \\
+              "https://github.com/minekube/connect-java/releases/download/v0.16.0/connect-spigot.jar" \\
+              -o plugins/connect-spigot.jar
+          else
+            echo "Reusing cached Minekube Connect plugin."
+          fi
+          test -s plugins/connect-spigot.jar
+          unzip -tq plugins/connect-spigot.jar >/dev/null
           install_modrinth_plugin worldedit plugins/WorldEdit.jar
 
           install_modrinth_plugin_any_loader() {
@@ -489,6 +500,7 @@ jobs:
             "plugins/VoidWorldGenerator-1.3.11.jar"
             "plugins/GrimAC.jar"
             "plugins/SimpleVoiceChat-Paper.jar"
+            "plugins/connect-spigot.jar"
             "plugins/WorldEdit.jar"
             "plugins/ViaVersion.jar"
             "plugins/ViaBackwards.jar"
@@ -576,7 +588,17 @@ jobs:
           # Keep stdin attached so Paper can flush and stop before the runner exits.
           rm -f server.stdin
           mkfifo server.stdin
-          java -Xms4G -Xmx10G -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=150 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:InitiatingHeapOccupancyPercent=15 -XX:+AlwaysPreTouch -XX:+UseStringDeduplication -jar paper.jar --nogui < server.stdin > server-console.log 2>&1 &
+          # Minekube Connect requires secure profile enforcement to be disabled for its routed joins.
+          if [ -f server.properties ]; then
+            if grep -q '^enforce-secure-profile=' server.properties; then
+              sed -i 's/^enforce-secure-profile=.*/enforce-secure-profile=false/' server.properties
+            else
+              printf '\nenforce-secure-profile=false\n' >> server.properties
+            fi
+          else
+            printf 'enforce-secure-profile=false\n' > server.properties
+          fi
+          CONNECT_ENDPOINT=nebula-network java -Xms4G -Xmx10G -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=150 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:InitiatingHeapOccupancyPercent=15 -XX:+AlwaysPreTouch -XX:+UseStringDeduplication -jar paper.jar --nogui < server.stdin > server-console.log 2>&1 &
           SERVER_PID=$!
           exec 3>server.stdin
 

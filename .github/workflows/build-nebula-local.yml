@@ -1,4 +1,5 @@
 name: Build Nebula Local Plugin
+# Rebuilds are triggered whenever the loader or core changes.
 
 on:
   workflow_dispatch:

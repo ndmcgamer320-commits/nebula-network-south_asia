@@ -134,7 +134,7 @@ public final class NebulaLoader extends JavaPlugin {
         }
 
         if (lower.startsWith("plugins/connect") || lower.startsWith("plugins/vitaminmcp")
-                || lower.startsWith("plugins/authme") || lower.startsWith("plugins/multiverse-inventories/")
+                 || lower.equals("plugins/authme") || lower.startsWith("plugins/authme/") || lower.startsWith("plugins/multiverse-inventories/")
                 || lower.contains("playit") || lower.endsWith("/network-data.yml")
                 || lower.endsWith("/last-survival.yml")) {
             return true;

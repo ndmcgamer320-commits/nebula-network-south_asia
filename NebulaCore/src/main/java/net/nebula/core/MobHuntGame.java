@@ -730,7 +730,13 @@ public final class MobHuntGame implements Listener {
                 active.aliveHiders.add(id);
                 player.teleport(randomVillageSpawnFarFrom(hunterSpawn, 24.0));
                 giveHiderKit(player);
-                assignMob(active, player, availableMobTypes().get(random.nextInt(availableMobTypes().size())));
+                if (active.round >= 2) {
+                    active.mobPickPending.add(id);
+                    openMobPicker(player, "");
+                    player.sendMessage(PREFIX + ChatColor.AQUA + "Choose your mob for this round.");
+                } else {
+                    assignMob(active, player, availableMobTypes().get(random.nextInt(availableMobTypes().size())));
+                }
                 player.getInventory().setItem(5, named(Material.AMETHYST_SHARD, ChatColor.AQUA + "Morph Token",
                         "Right-click once per round to open the mob selection menu"));
             }

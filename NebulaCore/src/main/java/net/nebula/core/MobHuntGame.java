@@ -1509,7 +1509,7 @@ public final class MobHuntGame implements Listener {
             case "ALLAY", "BAT", "PARROT" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1, true, true, true));
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 80, 0, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.END_ROD, at.clone().add(0, 1, 0), 32, 1.0, 0.8, 1.0, 0.04);
+                spawnAbilityParticle(player, org.bukkit.Particle.END_ROD, at.clone().add(0, 1, 0), 32, 1.0, 0.8, 1.0, 0.04);
             }
             case "HAPPY_GHAST" -> {
                 player.setAllowFlight(true);
@@ -1521,22 +1521,22 @@ public final class MobHuntGame implements Listener {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1, true, true, true));
                 if (hunterInRange(player, hunter, 24.0)) hunter.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 60, 0, true, true, true));
                 player.getWorld().playSound(at, org.bukkit.Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.9f, 1.4f);
-                player.getWorld().spawnParticle(org.bukkit.Particle.CRIT, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CRIT, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.03);
             }
             case "CREAKING" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 60, 0, true, false, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1, true, true, true));
                 if (hunterInRange(player, hunter, 10.0)) hunter.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.02);
             }
             case "ARMADILLO", "TURTLE" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 100, 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 24, 0.7, 0.3, 0.7, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at, 24, 0.7, 0.3, 0.7, 0.02);
             }
             case "SHEEP" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 70, 0, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 50, 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 24, 0.6, 0.4, 0.6, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at, 24, 0.6, 0.4, 0.6, 0.03);
             }
             case "AXOLOTL" -> {
                 player.setFireTicks(0);
@@ -1551,11 +1551,11 @@ public final class MobHuntGame implements Listener {
                     player.removePotionEffect(type);
                 }
                 player.setFireTicks(0);
-                player.getWorld().spawnParticle(org.bukkit.Particle.COMPOSTER, at.clone().add(0, 1, 0), 18, 0.4, 0.5, 0.4, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.COMPOSTER, at.clone().add(0, 1, 0), 18, 0.4, 0.5, 0.4, 0.02);
             }
             case "MOOSHROOM" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 120, 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.HEART, at.clone().add(0, 1, 0), 8, 0.5, 0.5, 0.5, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.HEART, at.clone().add(0, 1, 0), 8, 0.5, 0.5, 0.5, 0.02);
             }
             case "BEE" -> {
                 if (close) {
@@ -1573,7 +1573,7 @@ public final class MobHuntGame implements Listener {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 50, 0, true, true, true));
                 player.setVelocity(player.getLocation().getDirection().normalize().multiply(0.9).setY(-0.35));
                 pushHunter(player, hunter, 12.0, 4.0, 0.95, 0.35);
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 28, 0.6, 0.5, 0.6, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 28, 0.6, 0.5, 0.6, 0.03);
             }
             case "GHAST" -> {
                 Fireball fireball = player.launchProjectile(Fireball.class);
@@ -1582,7 +1582,7 @@ public final class MobHuntGame implements Listener {
             }
             case "BREEZE" -> {
                 pushHunter(player, hunter, 14.0, 2.0, 1.35, 0.55);
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 45, 1.0, 0.7, 1.0, 0.08);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 45, 1.0, 0.7, 1.0, 0.08);
             }
             case "CAMEL", "DONKEY", "HORSE", "MULE", "PIG", "PANDA" -> {
                 org.bukkit.util.Vector dash = player.getLocation().getDirection().normalize().multiply(mob.equals("PANDA") ? 0.9 : 0.75);
@@ -1598,20 +1598,20 @@ public final class MobHuntGame implements Listener {
             case "CHICKEN" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 100, 0, true, true, true));
                 player.setVelocity(player.getVelocity().setY(0.65));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.04);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.04);
             }
             case "CREEPER" -> {
                 if (close) {
                     hunter.damage(5.0, player);
                     pushHunter(player, hunter, 16.0, 0.0, 1.0, 0.35);
                 }
-                player.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION, at.clone().add(0, 1, 0), 1);
+                spawnAbilityParticle(player, org.bukkit.Particle.EXPLOSION, at.clone().add(0, 1, 0), 1);
                 player.getWorld().playSound(at, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
             }
             case "DOLPHIN", "NAUTILUS", "TADPOLE" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING, 120, 0, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, mob.equals("TADPOLE") ? 0 : 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.BUBBLE, at.clone().add(0, 1, 0), 24, 0.6, 0.6, 0.6, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.BUBBLE, at.clone().add(0, 1, 0), 24, 0.6, 0.6, 0.6, 0.03);
             }
             case "ENDERMAN" -> {
                 Location origin = player.getLocation();
@@ -1637,28 +1637,28 @@ public final class MobHuntGame implements Listener {
                     player.sendMessage(PREFIX + ChatColor.RED + "No safe teleport spot nearby.");
                     return;
                 }
-                player.getWorld().spawnParticle(org.bukkit.Particle.PORTAL, origin.clone().add(0, 1, 0), 28, 0.45, 0.7, 0.45, 0.2);
+                spawnAbilityParticle(player, org.bukkit.Particle.PORTAL, origin.clone().add(0, 1, 0), 28, 0.45, 0.7, 0.45, 0.2);
                 player.teleport(destination);
                 player.getWorld().playSound(destination, org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 0.9f, 1.1f);
-                player.getWorld().spawnParticle(org.bukkit.Particle.PORTAL, destination.clone().add(0, 1, 0), 28, 0.45, 0.7, 0.45, 0.2);
+                spawnAbilityParticle(player, org.bukkit.Particle.PORTAL, destination.clone().add(0, 1, 0), 28, 0.45, 0.7, 0.45, 0.2);
             }
             case "ENDERMITE", "SILVERFISH" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 45, 0, true, false, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CRIT, at, 18, 0.4, 0.4, 0.4, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CRIT, at, 18, 0.4, 0.4, 0.4, 0.03);
             }
             case "EVOKER" -> {
                 if (close) {
                     hunter.damage(4.0, player);
                     hunter.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 0, true, true, true));
                 }
-                player.getWorld().spawnParticle(org.bukkit.Particle.CRIT, at.clone().add(0, 0.2, 0), 30, 0.8, 0.1, 0.8, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CRIT, at.clone().add(0, 0.2, 0), 30, 0.8, 0.1, 0.8, 0.03);
                 player.getWorld().playSound(at, org.bukkit.Sound.ENTITY_EVOKER_CAST_SPELL, 1f, 1f);
             }
             case "ILLUSIONER" -> {
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 50, 0, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 50, 0, true, false, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 28, 0.6, 0.6, 0.6, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at, 28, 0.6, 0.6, 0.6, 0.02);
             }
             case "FROG", "RABBIT", "SLIME", "MAGMA_CUBE" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 80, 2, true, true, true));
@@ -1674,7 +1674,7 @@ public final class MobHuntGame implements Listener {
             }
             case "IRON_GOLEM" -> {
                 pushHunter(player, hunter, 8.0, 5.0, 1.25, 0.75);
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 35, 1.0, 0.2, 1.0, 0.06);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at, 35, 1.0, 0.2, 1.0, 0.06);
             }
             case "LLAMA", "SNOW_GOLEM" -> {
                 org.bukkit.entity.Snowball spit = player.launchProjectile(org.bukkit.entity.Snowball.class);
@@ -1687,7 +1687,7 @@ public final class MobHuntGame implements Listener {
             case "PIGLIN_BRUTE" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 70, 0, true, true, true));
                 pushHunter(player, hunter, 6.0, 4.0, 1.0, 0.4);
-                player.getWorld().spawnParticle(org.bukkit.Particle.CRIT, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.03);
+                spawnAbilityParticle(player, org.bukkit.Particle.CRIT, at.clone().add(0, 1, 0), 24, 0.5, 0.5, 0.5, 0.03);
             }
             case "PILLAGER", "SKELETON" -> {
                 org.bukkit.entity.Arrow arrow = player.launchProjectile(org.bukkit.entity.Arrow.class);
@@ -1701,7 +1701,7 @@ public final class MobHuntGame implements Listener {
             case "SHULKER" -> {
                 if (close) {
                     hunter.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 100, 0, true, true, true));
-                    hunter.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, hunter.getLocation().add(0, 1, 0), 45, 0.7, 0.8, 0.7, 0.03);
+                    spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, hunter.getLocation().add(0, 1, 0), 45, 0.7, 0.8, 0.7, 0.03);
                     hunter.getWorld().playSound(hunter.getLocation(), org.bukkit.Sound.ENTITY_SHULKER_SHOOT, 1f, 0.8f);
                 } else {
                     active.abilityReadyAt.put(id, System.currentTimeMillis());
@@ -1712,15 +1712,15 @@ public final class MobHuntGame implements Listener {
             case "SNIFFER" -> {
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 100, 0, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 60, 0, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.COMPOSTER, at.clone().add(0, 1, 0), 28, 0.6, 0.5, 0.6, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.COMPOSTER, at.clone().add(0, 1, 0), 28, 0.6, 0.5, 0.6, 0.02);
             }
             case "SPIDER" -> {
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 26, 0.8, 0.5, 0.8, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.CLOUD, at.clone().add(0, 1, 0), 26, 0.8, 0.5, 0.8, 0.02);
             }
             case "SQUID", "GLOW_SQUID" -> {
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.SQUID_INK, at.clone().add(0, 1, 0), 36, 0.7, 0.8, 0.7, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.SQUID_INK, at.clone().add(0, 1, 0), 36, 0.7, 0.8, 0.7, 0.02);
             }
             case "STRIDER" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 120, 0, true, true, true));
@@ -1748,19 +1748,19 @@ public final class MobHuntGame implements Listener {
                             org.bukkit.util.Vector direction = line.normalize();
                             for (double d = 0.0; d <= length; d += 0.25) {
                                 Location point = startPoint.clone().add(direction.clone().multiply(d));
-                                player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, point, 3, 0.035, 0.035, 0.035, 0.01);
+                                spawnAbilityParticle(player, org.bukkit.Particle.SCULK_SOUL, point, 3, 0.035, 0.035, 0.035, 0.01);
                             }
-                            player.getWorld().spawnParticle(org.bukkit.Particle.SONIC_BOOM, targetPoint, 1, 0, 0, 0, 0);
+                            spawnAbilityParticle(player, org.bukkit.Particle.SONIC_BOOM, targetPoint, 1, 0, 0, 0, 0);
                         }
                     }
                     hunter.damage(6.0, player);
                     pushHunter(player, hunter, 10.0, 0.0, 0.8, 0.25);
                 } else if (particlesEnabled) {
-                    player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 36, 0.7, 0.7, 0.7, 0.04);
+                    spawnAbilityParticle(player, org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 36, 0.7, 0.7, 0.7, 0.04);
                 }
                 player.getWorld().playSound(at, org.bukkit.Sound.ENTITY_WARDEN_SONIC_BOOM, 1f, 1f);
                 if (particlesEnabled) {
-                    player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 28, 0.55, 0.65, 0.55, 0.04);
+                    spawnAbilityParticle(player, org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 28, 0.55, 0.65, 0.55, 0.04);
                 }
             }
             case "WITCH" -> giveWitchPotions(player);
@@ -1773,7 +1773,7 @@ public final class MobHuntGame implements Listener {
             }
             case "ZOMBIE" -> {
                 if (close) hunter.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 120, 0, true, true, true));
-                player.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, at.clone().add(0, 1, 0), 18, 0.5, 0.5, 0.5, 0.02);
+                spawnAbilityParticle(player, org.bukkit.Particle.SMOKE, at.clone().add(0, 1, 0), 18, 0.5, 0.5, 0.5, 0.02);
             }
             default -> {
                 player.sendMessage(PREFIX + ChatColor.RED + "This mob's vanilla ability is not available in this build.");
@@ -1782,12 +1782,23 @@ public final class MobHuntGame implements Listener {
             }
         }
         if (particlesEnabled) {
-            player.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, player.getLocation().add(0, 1, 0), 14, 0.45, 0.5, 0.45, 0.16);
+            spawnAbilityParticle(player, org.bukkit.Particle.ENCHANT, player.getLocation().add(0, 1, 0), 14, 0.45, 0.5, 0.45, 0.16);
         }
         if (plugin.getConfig().getBoolean("mobhunt.player-settings." + id + ".sounds", true)) {
             player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.55f, 1.4f);
         }
         player.sendMessage(PREFIX + ChatColor.GREEN + abilityName(mob) + " used!");
+    }
+
+    private void spawnAbilityParticle(Player player, org.bukkit.Particle particle, Location location, int count) {
+        if (!plugin.getConfig().getBoolean("mobhunt.player-settings." + player.getUniqueId() + ".particles", true)) return;
+        location.getWorld().spawnParticle(particle, location, count);
+    }
+
+    private void spawnAbilityParticle(Player player, org.bukkit.Particle particle, Location location,
+                                      int count, double offsetX, double offsetY, double offsetZ, double extra) {
+        if (!plugin.getConfig().getBoolean("mobhunt.player-settings." + player.getUniqueId() + ".particles", true)) return;
+        location.getWorld().spawnParticle(particle, location, count, offsetX, offsetY, offsetZ, extra);
     }
 
     private boolean usesSwapHands(Player player) {

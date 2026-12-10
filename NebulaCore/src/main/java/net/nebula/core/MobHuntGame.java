@@ -1504,6 +1504,7 @@ public final class MobHuntGame implements Listener {
         Player hunter = active.hunter == null ? null : Bukkit.getPlayer(active.hunter);
         Location at = player.getLocation();
         boolean close = hunterInRange(player, hunter, 16.0);
+        boolean particlesEnabled = plugin.getConfig().getBoolean("mobhunt.player-settings." + id + ".particles", true);
         switch (mob) {
             case "ALLAY", "BAT", "PARROT" -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1, true, true, true));
@@ -1738,22 +1739,29 @@ public final class MobHuntGame implements Listener {
             case "WARDEN" -> {
                 player.getWorld().playSound(at, org.bukkit.Sound.ENTITY_WARDEN_SONIC_CHARGE, 1.2f, 0.8f);
                 if (hunterInRange(player, hunter, 10.0)) {
-                    Location end = hunter.getEyeLocation();
-                    org.bukkit.util.Vector line = end.toVector().subtract(player.getEyeLocation().toVector());
-                    double length = line.length();
-                    if (length > 0.01) {
-                        org.bukkit.util.Vector step = line.normalize().multiply(0.65);
-                        Location point = player.getEyeLocation();
-                        for (double d = 0; d < length; d += 0.65) {
-                            player.getWorld().spawnParticle(org.bukkit.Particle.SONIC_BOOM, point, 1, 0, 0, 0, 0);
-                            point.add(step);
+                    if (particlesEnabled) {
+                        Location startPoint = player.getEyeLocation().clone();
+                        Location targetPoint = hunter.getEyeLocation().clone();
+                        org.bukkit.util.Vector line = targetPoint.toVector().subtract(startPoint.toVector());
+                        double length = line.length();
+                        if (length > 0.01) {
+                            org.bukkit.util.Vector direction = line.normalize();
+                            for (double d = 0.0; d <= length; d += 0.25) {
+                                Location point = startPoint.clone().add(direction.clone().multiply(d));
+                                player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, point, 3, 0.035, 0.035, 0.035, 0.01);
+                            }
+                            player.getWorld().spawnParticle(org.bukkit.Particle.SONIC_BOOM, targetPoint, 1, 0, 0, 0, 0);
                         }
                     }
                     hunter.damage(6.0, player);
                     pushHunter(player, hunter, 10.0, 0.0, 0.8, 0.25);
+                } else if (particlesEnabled) {
+                    player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 36, 0.7, 0.7, 0.7, 0.04);
                 }
                 player.getWorld().playSound(at, org.bukkit.Sound.ENTITY_WARDEN_SONIC_BOOM, 1f, 1f);
-                player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 18, 0.45, 0.5, 0.45, 0.03);
+                if (particlesEnabled) {
+                    player.getWorld().spawnParticle(org.bukkit.Particle.SCULK_SOUL, at.clone().add(0, 1, 0), 28, 0.55, 0.65, 0.55, 0.04);
+                }
             }
             case "WITCH" -> giveWitchPotions(player);
             case "WOLF" -> {
@@ -1773,7 +1781,7 @@ public final class MobHuntGame implements Listener {
                 return;
             }
         }
-        if (plugin.getConfig().getBoolean("mobhunt.player-settings." + id + ".particles", true)) {
+        if (particlesEnabled) {
             player.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, player.getLocation().add(0, 1, 0), 14, 0.45, 0.5, 0.45, 0.16);
         }
         if (plugin.getConfig().getBoolean("mobhunt.player-settings." + id + ".sounds", true)) {

@@ -1097,6 +1097,28 @@ public final class NebulaGames implements Listener {
         player.removePotionEffect(PotionEffectType.STRENGTH);
         player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 6000, 0, false, true, true));
         player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 6000, 0, false, true, true));
+        // Re-apply duel vitals after the teleport and kit application have completed.
+        // This prevents stale health/fire state from a previous match or another plugin
+        // from carrying into the next duel.
+        resetDuelVitals(player);
+    }
+
+    private void resetDuelVitals(Player player) {
+        Runnable reset = () -> {
+            if (!player.isOnline() || !duelPlayers.containsKey(player.getUniqueId())) return;
+            if (player.getAttribute(Attribute.MAX_HEALTH) != null) {
+                player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0);
+            }
+            player.setAbsorptionAmount(0.0);
+            player.setHealth(20.0);
+            player.setFoodLevel(20);
+            player.setSaturation(20.0f);
+            player.setFireTicks(0);
+            player.setFallDistance(0.0f);
+        };
+        reset.run();
+        Bukkit.getScheduler().runTaskLater(plugin, reset, 1L);
+        Bukkit.getScheduler().runTaskLater(plugin, reset, 5L);
     }
 
     private ItemStack[] defaultKitStorage() {

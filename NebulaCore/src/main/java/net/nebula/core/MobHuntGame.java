@@ -104,7 +104,7 @@ public final class MobHuntGame implements Listener {
     private static final String SETTINGS_TITLE = ChatColor.DARK_AQUA + "Mob Hunt Settings";
     private static final String ROLE_TAG_TITLE = ChatColor.DARK_PURPLE + "Mob Hunt Role Tags";
     private static final String STATS_TITLE = ChatColor.DARK_GREEN + "Mob Hunt Statistics";
-    private static final int HUNTER_HIDE_SECONDS = 30;
+    private static final int HUNTER_HIDE_SECONDS = 15;
     private static final List<String> MOB_TYPES = List.of(
             // One entry per base mob. Variant forms (Husk, Drowned, Parched, etc.)
             // are consolidated; fish are intentionally excluded.
@@ -433,7 +433,7 @@ public final class MobHuntGame implements Listener {
         return available.isEmpty() ? List.of("PIG") : available;
     }
 
-    private int mobHideSeconds() { return Math.max(5, Math.min(120, plugin.getConfig().getInt("mobhunt.hide-seconds", HUNTER_HIDE_SECONDS))); }
+    private int mobHideSeconds() { return Math.max(5, Math.min(15, plugin.getConfig().getInt("mobhunt.hide-seconds", HUNTER_HIDE_SECONDS))); }
     private int mobRoundSeconds() { return Math.max(60, Math.min(900, plugin.getConfig().getInt("mobhunt.round-seconds", ROUND_SECONDS))); }
     private int mobPickSeconds() { return Math.max(5, Math.min(60, plugin.getConfig().getInt("mobhunt.pick-seconds", MOB_PICK_SECONDS))); }
     private int hunterLives() { return Math.max(1, Math.min(10, plugin.getConfig().getInt("mobhunt.hunter-lives", HUNTER_LIVES))); }
@@ -711,13 +711,14 @@ public final class MobHuntGame implements Listener {
         active.secondsLeft = mobRoundSeconds();
         active.hunterLives = HUNTER_LIVES;
         Player hunter = active.hunter == null ? null : Bukkit.getPlayer(active.hunter);
+        Location hunterSpawn = randomVillageSpawn();
+        if (hunter != null) hunter.teleport(hunterSpawn);
         for (UUID id : candidates) {
             Player player = Bukkit.getPlayer(id);
             if (player == null) continue;
             resetForRound(player);
             plugin.getConfig().set("mobhunt.active-role." + id, id.equals(active.hunter) ? "hunter" : "hider");
             if (id.equals(active.hunter)) {
-                player.teleport(randomVillageSpawn());
                 player.setWalkSpeed(0.0f);
                 player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, HUNTER_HIDE_SECONDS * 20, 0, false, false, true));
                 player.sendTitle(ChatColor.RED + "YOU ARE THE HUNTER",
@@ -727,13 +728,11 @@ public final class MobHuntGame implements Listener {
                 player.sendMessage(PREFIX + "Choose exactly 2 utility items before the 15-second release.");
             } else {
                 active.aliveHiders.add(id);
-                player.teleport(randomVillageSpawn());
+                player.teleport(randomVillageSpawnFarFrom(hunterSpawn, 24.0));
                 giveHiderKit(player);
                 assignMob(active, player, availableMobTypes().get(random.nextInt(availableMobTypes().size())));
                 player.getInventory().setItem(5, named(Material.AMETHYST_SHARD, ChatColor.AQUA + "Morph Token",
-                        "Right-click once during the first " + mobHideSeconds() + " seconds to change your mob"));
-                if (active.round >= 2) player.getInventory().setItem(6, named(Material.ECHO_SHARD,
-                        ChatColor.LIGHT_PURPLE + "Last Chance Morph", "Right-click once during the final 60 seconds"));
+                        "Right-click once per round to open the mob selection menu"));
             }
         }
         plugin.saveConfig();
@@ -944,17 +943,14 @@ public final class MobHuntGame implements Listener {
             MobDisguise disguise = new MobDisguise(type, true);
             disguise.setScalePlayerToDisguise(true);
             // Retain the normal player hitbox for tiny and oversized mob models.\n            // This keeps every disguise reasonably hittable in PvP.\n            disguise.setModifyBoundingBox(false);
-            // Keep the disguise visible to other players, but hide the self-disguise
-            // from the hider's own client. This preserves the normal Steve first-person
-            // camera, hand rendering, mouse look and player movement without a mob model
-            // clipping through the camera.
-            disguise.setSelfDisguiseVisible(false);
+            // Show the selected mob to the hider as well as to other players.
+            disguise.setSelfDisguiseVisible(true);
             DisguiseAPI.disguiseToAll(player, disguise);
         } catch (IllegalArgumentException ex) {
             MobDisguise fallback = new MobDisguise(DisguiseType.PIG, true);
             fallback.setScalePlayerToDisguise(true);
             fallback.setModifyBoundingBox(true);
-            fallback.setSelfDisguiseVisible(false);
+            fallback.setSelfDisguiseVisible(true);
             DisguiseAPI.disguiseToAll(player, fallback);
             plugin.getLogger().warning("Mob Hunt disguise type " + mobName + " is unavailable; using PIG.");
         }
@@ -1052,18 +1048,10 @@ public final class MobHuntGame implements Listener {
         UUID id = player.getUniqueId();
         if (held.getType() == Material.AMETHYST_SHARD && "Morph Token".equals(title)) {
             event.setCancelled(true);
-            if (System.currentTimeMillis() > active.hideEndsAt || active.earlyMorphUsed.contains(id)
-                    || active.earlyMorphPending.contains(id)) {
-                player.sendMessage(PREFIX + ChatColor.RED + "Your early morph window has expired or was already used."); return;
+            if (active.earlyMorphUsed.contains(id) || active.earlyMorphPending.contains(id)) {
+                player.sendMessage(PREFIX + ChatColor.RED + "You have already used your Morph Token this round."); return;
             }
             active.earlyMorphPending.add(id);
-        } else if (held.getType() == Material.ECHO_SHARD && "Last Chance Morph".equals(title)) {
-            event.setCancelled(true);
-            if (active.round < 2 || active.secondsLeft > 60 || active.lateMorphUsed.contains(id)
-                    || active.lateMorphPending.contains(id)) {
-                player.sendMessage(PREFIX + ChatColor.RED + "Last Chance Morph is available once in the final 60 seconds of rounds 2 and 3."); return;
-            }
-            active.lateMorphPending.add(id);
         } else return;
         held.setAmount(held.getAmount() - 1);
         active.mobPickPending.add(id);
@@ -1074,7 +1062,7 @@ public final class MobHuntGame implements Listener {
     private void assignMob(Match active, Player player, String mob) {
         UUID id = player.getUniqueId();
         if (active.earlyMorphPending.remove(id)) active.earlyMorphUsed.add(id);
-        if (active.lateMorphPending.remove(id)) active.lateMorphUsed.add(id);
+        active.lateMorphPending.remove(id);
         active.mobPickPending.remove(id);
         active.mobForms.put(player.getUniqueId(), mob);
         active.hiderHits.remove(player.getUniqueId());
@@ -1971,6 +1959,18 @@ public final class MobHuntGame implements Listener {
     private String nameOf(UUID id) {
         Player player = Bukkit.getPlayer(id);
         return player == null ? "Disconnected player" : player.getName();
+    }
+
+    private Location randomVillageSpawnFarFrom(Location reference, double minDistance) {
+        double minDistanceSquared = minDistance * minDistance;
+        Location best = randomVillageSpawn();
+        for (int attempt = 0; attempt < 100; attempt++) {
+            Location candidate = randomVillageSpawn();
+            if (reference == null || !candidate.getWorld().equals(reference.getWorld())
+                    || candidate.distanceSquared(reference) >= minDistanceSquared) return candidate;
+            best = candidate;
+        }
+        return best;
     }
 
     private Location randomVillageSpawn() {

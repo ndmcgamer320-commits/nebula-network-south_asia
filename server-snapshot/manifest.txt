@@ -1,0 +1,8 @@
+created_utc=2026-12-12T14:05:32Z
+run_id=48955512824
+archive_bytes=453530568
+archive_sha256=1bcfb7d6575b8b0b74393384aa67a25f93243070c200bcfdac9bb9c9d1f560bb
+world_count=16
+authme_data=encrypted
+ip_ban_list=excluded
+logs_and_tunnel_output=excluded
